@@ -17,7 +17,9 @@ import {
   addExpense,
   updateExpense,
   deleteExpense,
-} from "./store.js?v=4";
+  subscribeMonthlyBudget,
+  saveMonthlyBudget,
+} from "./store.js?v=5";
 import {
   initTheme,
   toggleTheme,
@@ -39,6 +41,7 @@ const state = {
   allExpenses: [],
   batchTransactions: [],
   unsubscribeExpenses: null,
+  unsubscribeBudget: null,
   isSignUpMode: false,
 };
 
@@ -95,12 +98,24 @@ function startExpensesSubscription() {
       showToast("Error loading expenses from Firestore.", "error");
     }
   );
+  state.unsubscribeBudget = subscribeMonthlyBudget((budget) => {
+    if (budget > 0) {
+      localStorage.setItem(BUDGET_STORAGE, budget.toFixed(2));
+    } else {
+      localStorage.removeItem(BUDGET_STORAGE);
+    }
+    renderDashboard();
+  });
 }
 
 function stopExpensesSubscription() {
   if (typeof state.unsubscribeExpenses === "function") {
     state.unsubscribeExpenses();
     state.unsubscribeExpenses = null;
+  }
+  if (typeof state.unsubscribeBudget === "function") {
+    state.unsubscribeBudget();
+    state.unsubscribeBudget = null;
   }
 }
 
@@ -226,14 +241,15 @@ function bindStaticEvents() {
     });
   });
 
-  document.getElementById("btn-clear-budget")?.addEventListener("click", () => {
+  document.getElementById("btn-clear-budget")?.addEventListener("click", async () => {
     localStorage.removeItem(BUDGET_STORAGE);
+    await saveMonthlyBudget(0);
     document.getElementById("budget-modal")?.classList.add("hidden");
     renderDashboard();
     showToast("Budget cleared.", "info");
   });
 
-  document.getElementById("budget-form")?.addEventListener("submit", (e) => {
+  document.getElementById("budget-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const val = Number(document.getElementById("input-budget-amount")?.value);
     if (!Number.isFinite(val) || val <= 0) {
@@ -241,6 +257,7 @@ function bindStaticEvents() {
       return;
     }
     localStorage.setItem(BUDGET_STORAGE, val.toFixed(2));
+    await saveMonthlyBudget(val);
     document.getElementById("budget-modal")?.classList.add("hidden");
     renderDashboard();
     showToast(`Monthly budget set to RM ${val.toFixed(2)}.`, "success");

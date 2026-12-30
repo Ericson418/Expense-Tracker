@@ -201,3 +201,33 @@ function writeLocalExpenses(list) {
   localStorage.setItem(LOCAL_EXPENSES_STORAGE, JSON.stringify(list));
   window.dispatchEvent(new Event("myr-local-expenses-updated"));
 }
+
+export function subscribeMonthlyBudget(onUpdate) {
+  if (mode === "firebase" && fbDb) {
+    const { doc, onSnapshot } = fbModules.fsMod;
+    const ref = doc(fbDb, "settings", "budget");
+    return onSnapshot(
+      ref,
+      (snap) => {
+        if (snap.exists()) {
+          const val = Number(snap.data()?.monthlyBudget || 0);
+          if (typeof onUpdate === "function") onUpdate(Number.isFinite(val) ? val : 0);
+        }
+      },
+      (err) => console.warn("Budget sync error:", err)
+    );
+  }
+  return () => {};
+}
+
+export async function saveMonthlyBudget(amount) {
+  const value = Number.isFinite(Number(amount)) ? Number(Number(amount).toFixed(2)) : 0;
+  if (mode === "firebase" && fbDb) {
+    const { doc, setDoc, serverTimestamp } = fbModules.fsMod;
+    return setDoc(
+      doc(fbDb, "settings", "budget"),
+      { monthlyBudget: value, updatedAt: serverTimestamp() },
+      { merge: true }
+    );
+  }
+}
