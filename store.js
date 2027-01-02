@@ -186,6 +186,19 @@ export async function deleteExpense(id) {
   writeLocalExpenses(list);
 }
 
+export async function saveCloudSetting(key, value) {
+  if (mode !== "firebase" || !fbDb) return;
+  const { doc, setDoc } = fbModules.fsMod;
+  await setDoc(doc(fbDb, "settings", "user"), { [key]: value }, { merge: true });
+}
+
+export async function loadCloudSettings() {
+  if (mode !== "firebase" || !fbDb) return {};
+  const { doc, getDoc } = fbModules.fsMod;
+  const snap = await getDoc(doc(fbDb, "settings", "user"));
+  return snap.exists() ? snap.data() : {};
+}
+
 function readLocalExpenses() {
   try {
     const raw = localStorage.getItem(LOCAL_EXPENSES_STORAGE);
@@ -200,34 +213,4 @@ function readLocalExpenses() {
 function writeLocalExpenses(list) {
   localStorage.setItem(LOCAL_EXPENSES_STORAGE, JSON.stringify(list));
   window.dispatchEvent(new Event("myr-local-expenses-updated"));
-}
-
-export function subscribeMonthlyBudget(onUpdate) {
-  if (mode === "firebase" && fbDb) {
-    const { doc, onSnapshot } = fbModules.fsMod;
-    const ref = doc(fbDb, "settings", "budget");
-    return onSnapshot(
-      ref,
-      (snap) => {
-        if (snap.exists()) {
-          const val = Number(snap.data()?.monthlyBudget || 0);
-          if (typeof onUpdate === "function") onUpdate(Number.isFinite(val) ? val : 0);
-        }
-      },
-      (err) => console.warn("Budget sync error:", err)
-    );
-  }
-  return () => {};
-}
-
-export async function saveMonthlyBudget(amount) {
-  const value = Number.isFinite(Number(amount)) ? Number(Number(amount).toFixed(2)) : 0;
-  if (mode === "firebase" && fbDb) {
-    const { doc, setDoc, serverTimestamp } = fbModules.fsMod;
-    return setDoc(
-      doc(fbDb, "settings", "budget"),
-      { monthlyBudget: value, updatedAt: serverTimestamp() },
-      { merge: true }
-    );
-  }
 }
