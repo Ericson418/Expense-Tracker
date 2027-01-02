@@ -84,6 +84,9 @@ async function bootstrap() {
               saveGeminiKey(settings.geminiApiKey);
               updateApiKeyBadge();
             }
+            if (settings.sheetsWebhookUrl) {
+              localStorage.setItem(SHEETS_WEBHOOK_STORAGE, settings.sheetsWebhookUrl);
+            }
           })
           .catch(() => {});
       }
@@ -357,6 +360,7 @@ function bindStaticEvents() {
     }
     try {
       await saveCloudSetting("geminiApiKey", key.trim());
+      await saveCloudSetting("sheetsWebhookUrl", webhookUrl);
     } catch {
       // Ignore if Firestore rules don't include settings yet
     }
